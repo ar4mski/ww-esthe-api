@@ -34,7 +34,7 @@ Backend for the pre-treatment client form of a beauty and aesthetic medicine stu
 - Controllers stay thin: they read the request (`@Param`, `@Query`, `@Body`) and call the service. Logic lives in services.
 - Method names follow the Nest resource convention, the same in controller and service: `findAll`, `findOne`, `create`, `update`, `remove`.
 - Unknown resources throw `new NotFoundException(...)` (an instance, not the class).
-- Money is stored as integers in grosze (1 PLN = 100 grosze), never as floats.
+- Money is stored as integers in cents (1/100 PLN), never as floats. Name such fields `...Cents` (e.g. `priceMinCents`, column `price_min_cents`).
 - The questionnaire holds health data (special-category data under the GDPR). Use fictional data only in code, seeds, fixtures and tests; never log questionnaire answers.
 - The owner of this repo is learning NestJS with it. Explain changes and prefer small steps he can follow over writing whole features at once.
 

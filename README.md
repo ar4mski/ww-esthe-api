@@ -50,7 +50,7 @@ The API listens on [http://localhost:3000](http://localhost:3000) (`PORT` to cha
 | `GET`  | `/treatments`       | List treatments                             |
 | `GET`  | `/treatments/:slug` | One treatment; `404` if the slug is unknown |
 
-Prices are stored in grosze (1 PLN = 100 grosze) as integers, to avoid floating-point rounding errors.
+Prices are stored in cents (1/100 PLN, i.e. grosze) as integers, to avoid floating-point rounding errors.
 
 ## Data privacy
 

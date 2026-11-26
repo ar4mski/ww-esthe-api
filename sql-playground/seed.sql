@@ -21,7 +21,7 @@ CREATE TABLE treatments (
   id            integer PRIMARY KEY,
   slug          text NOT NULL UNIQUE,
   name          text NOT NULL,
-  price_grosze  integer NOT NULL
+  price_cents   integer NOT NULL
 );
 
 CREATE TABLE questionnaire_templates (
