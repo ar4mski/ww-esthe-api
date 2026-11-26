@@ -1,14 +1,23 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Treatment, treatments } from './treatments.data';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Treatment } from './treatments.entity';
 
 @Injectable()
 export class TreatmentsService {
-  findAll(): Treatment[] {
-    return treatments;
+  constructor(
+    @InjectRepository(Treatment)
+    private readonly treatmentsRepository: Repository<Treatment>,
+  ) {}
+
+  findAll(): Promise<Treatment[]> {
+    return this.treatmentsRepository.find({
+      order: { name: 'ASC' },
+    });
   }
 
-  findOne(slug: string): Treatment {
-    const treatment = treatments.find((treatment) => treatment.slug === slug);
+  async findOne(slug: string): Promise<Treatment> {
+    const treatment = await this.treatmentsRepository.findOneBy({ slug });
 
     if (!treatment) {
       throw new NotFoundException(`Treatment "${slug}" not found`);

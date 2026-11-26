@@ -31,7 +31,7 @@ npm install
 npm run start:dev
 ```
 
-The API listens on [http://localhost:3000](http://localhost:3000) (`PORT` to change it).
+The API listens on [http://localhost:4000](http://localhost:4000) (`PORT` to change it).
 
 | Script               | Description                        |
 | -------------------- | ---------------------------------- |

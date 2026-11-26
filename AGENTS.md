@@ -29,7 +29,7 @@ Nest's packages are ESM only. A CommonJS project loads them through `require(esm
 
 Backend for the pre-treatment client form of a beauty and aesthetic medicine studio: a client opens a single-use link, fills in a health questionnaire for her treatment and signs consents; the owner reviews it in an admin panel. See README.md for the planned flow and roadmap. The form UI lives in the website repo (Next.js) and calls this API.
 
-- `src/main.ts` creates the app and listens on `PORT` (3000 by default). `src/app.module.ts` is the root module and only imports feature modules.
+- `src/main.ts` creates the app and listens on `PORT` (4000 by default). `src/app.module.ts` is the root module and only imports feature modules.
 - One folder per feature module in `src/` (`src/treatments/` today): module, controller, service, and their `*.spec.ts` beside them. The e2e tests are in `test/`.
 - Controllers stay thin: they read the request (`@Param`, `@Query`, `@Body`) and call the service. Logic lives in services.
 - Method names follow the Nest resource convention, the same in controller and service: `findAll`, `findOne`, `create`, `update`, `remove`.
