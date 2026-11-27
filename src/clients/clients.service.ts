@@ -1,8 +1,13 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { QueryFailedError, Repository } from 'typeorm';
 import { Client } from './client.entity';
 import { CreateClientDto } from './dto/create-client.dto';
+import { normalizeEmail, normalizePhone } from './normalize';
 
 @Injectable()
 export class ClientsService {
@@ -27,9 +32,28 @@ export class ClientsService {
     return client;
   }
 
-  create(dto: CreateClientDto): Promise<Client> {
-    const client = this.clientsRepository.create(dto);
+  async create(dto: CreateClientDto): Promise<Client> {
+    const client = this.clientsRepository.create({
+      firstName: dto.firstName,
+      lastName: dto.lastName,
+      phone: normalizePhone(dto.phone),
+      email: dto.email ? normalizeEmail(dto.email) : undefined,
+      notes: dto.notes,
+    });
 
-    return this.clientsRepository.save(client);
+    try {
+      return await this.clientsRepository.save(client);
+    } catch (error) {
+      if (
+        error instanceof QueryFailedError &&
+        (error.driverError as { code?: string }).code === '23505'
+      ) {
+        throw new ConflictException(
+          'A client with this phone number already exists',
+        );
+      }
+
+      throw error;
+    }
   }
 }
