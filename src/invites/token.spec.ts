@@ -6,7 +6,7 @@ describe('generateToken', () => {
   });
 });
 
-describe('hasToken', () => {
+describe('hashToken', () => {
   it('hashes the same token to the same value', () => {
     expect(hashToken('testvalue')).toBe(hashToken('testvalue'));
   });
