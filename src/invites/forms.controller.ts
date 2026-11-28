@@ -15,6 +15,7 @@ export class FormsController {
       clientFirstName: invite.client.firstName,
       treatment: { slug: invite.treatment.slug, name: invite.treatment.name },
       appointmentAt: invite.appointmentAt,
+      requiresVerification: invite.client.birthDate !== null,
     };
   }
 }

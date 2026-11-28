@@ -22,7 +22,11 @@ describe('FormsController', () => {
       id: 1,
       tokenHash: 'secret-hash',
       appointmentAt,
-      client: { firstName: 'Ewa', phone: '+48500100200' },
+      client: {
+        firstName: 'Ewa',
+        phone: '+48500100200',
+        birthDate: null,
+      },
       treatment: { slug: 'modelowanie-ust', name: 'Modelowanie ust' },
     });
 
@@ -30,6 +34,20 @@ describe('FormsController', () => {
       clientFirstName: 'Ewa',
       treatment: { slug: 'modelowanie-ust', name: 'Modelowanie ust' },
       appointmentAt,
+      requiresVerification: false,
     });
+  });
+
+  it('requires verification when the client has a birth date on file', async () => {
+    invitesService.findActiveByToken.mockResolvedValueOnce({
+      appointmentAt: new Date('2030-01-01T10:00:00Z'),
+      client: { firstName: 'Ewa', birthDate: '1990-05-17' },
+      treatment: { slug: 'modelowanie-ust', name: 'Modelowanie ust' },
+    });
+
+    const response = await controller.findOne('token');
+
+    expect(response.requiresVerification).toBe(true);
+    expect(JSON.stringify(response)).not.toContain('1990-05-17');
   });
 });
