@@ -8,5 +8,6 @@ import { TreatmentsService } from './treatments.service';
   imports: [TypeOrmModule.forFeature([Treatment])],
   providers: [TreatmentsService],
   controllers: [TreatmentsController],
+  exports: [TreatmentsService],
 })
 export class TreatmentsModule {}

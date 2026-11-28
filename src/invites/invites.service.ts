@@ -1,0 +1,71 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectRepository } from '@nestjs/typeorm';
+import { DataSource, IsNull, Repository } from 'typeorm';
+import { ClientsService } from '../clients/clients.service';
+import { TreatmentsService } from '../treatments/treatments.service';
+import { Invite } from './invite.entity';
+import { generateToken, hashToken } from './token';
+
+const LINK_VALID_AFTER_APPOINTMENT_MS = 24 * 60 * 60 * 1000;
+
+@Injectable()
+export class InvitesService {
+  private readonly formBaseUrl: string;
+
+  constructor(
+    @InjectRepository(Invite)
+    private readonly invitesRepository: Repository<Invite>,
+    private readonly clientsService: ClientsService,
+    private readonly treatmentsService: TreatmentsService,
+    private readonly dataSource: DataSource,
+    config: ConfigService,
+  ) {
+    this.formBaseUrl = config.getOrThrow<string>('FORM_BASE_URL');
+  }
+
+  async createForClient(
+    clientId: number,
+    treatmentSlug: string,
+    appointmentAt: Date,
+  ): Promise<{ url: string; invite: Invite }> {
+    if (appointmentAt.getTime() < Date.now()) {
+      throw new BadRequestException('Appointment date must be in the future');
+    }
+
+    const [, treatment] = await Promise.all([
+      this.clientsService.findOne(clientId),
+      this.treatmentsService.findOne(treatmentSlug),
+    ]);
+
+    const token = generateToken();
+
+    const invite = await this.dataSource.transaction(async (manager) => {
+      const invitesRepository = manager.getRepository(Invite);
+
+      await invitesRepository.update(
+        {
+          clientId,
+          treatmentId: treatment.id,
+          usedAt: IsNull(),
+          revokedAt: IsNull(),
+        },
+        { revokedAt: new Date() },
+      );
+
+      const newInvite = invitesRepository.create({
+        clientId,
+        treatmentId: treatment.id,
+        tokenHash: hashToken(token),
+        appointmentAt,
+        expiresAt: new Date(
+          appointmentAt.getTime() + LINK_VALID_AFTER_APPOINTMENT_MS,
+        ),
+      });
+
+      return invitesRepository.save(newInvite);
+    });
+
+    return { url: `${this.formBaseUrl}/${token}`, invite };
+  }
+}

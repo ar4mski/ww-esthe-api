@@ -8,5 +8,6 @@ import { ClientsService } from './clients.service';
   imports: [TypeOrmModule.forFeature([Client])],
   providers: [ClientsService],
   controllers: [ClientsController],
+  exports: [ClientsService],
 })
 export class ClientsModule {}
