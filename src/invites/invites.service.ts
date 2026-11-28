@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  GoneException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, IsNull, Repository } from 'typeorm';
@@ -67,5 +72,33 @@ export class InvitesService {
     });
 
     return { url: `${this.formBaseUrl}/${token}`, invite };
+  }
+
+  async findActiveByToken(token: string): Promise<Invite> {
+    const invite = await this.invitesRepository.findOne({
+      where: { tokenHash: hashToken(token) },
+      relations: { client: true, treatment: true },
+    });
+
+    if (!invite) {
+      throw new NotFoundException();
+    }
+
+    if (invite.usedAt) {
+      throw new GoneException({
+        message: 'Invite already used',
+        reason: 'used',
+      });
+    }
+
+    if (invite.revokedAt) {
+      throw new GoneException({ message: 'Invite revoked', reason: 'revoked' });
+    }
+
+    if (invite.expiresAt < new Date()) {
+      throw new GoneException({ message: 'Invite expired', reason: 'expired' });
+    }
+
+    return invite;
   }
 }

@@ -11,7 +11,9 @@ import { hashToken } from './token';
 
 describe('InvitesService', () => {
   let invitesService: InvitesService;
-  const invitesRepository = {};
+  const invitesRepository = {
+    findOne: jest.fn(),
+  };
   const clientsService = {
     findOne: jest.fn(),
   };
@@ -64,77 +66,164 @@ describe('InvitesService', () => {
     invitesService = module.get<InvitesService>(InvitesService);
   });
 
-  it('throws BadRequestException when appointment date is in the past', async () => {
-    await expect(
-      invitesService.createForClient(CLIENT_ID, 'modelowanie-ust', yesterday()),
-    ).rejects.toThrow(BadRequestException);
-    expect(dataSource.transaction).not.toHaveBeenCalled();
+  describe('createForClient', () => {
+    it('throws BadRequestException when appointment date is in the past', async () => {
+      await expect(
+        invitesService.createForClient(
+          CLIENT_ID,
+          'modelowanie-ust',
+          yesterday(),
+        ),
+      ).rejects.toThrow(BadRequestException);
+      expect(dataSource.transaction).not.toHaveBeenCalled();
+    });
+
+    it('propagates NotFoundException when client does not exist', async () => {
+      clientsService.findOne.mockRejectedValueOnce(new NotFoundException());
+
+      await expect(
+        invitesService.createForClient(
+          CLIENT_ID,
+          'modelowanie-ust',
+          tomorrow(),
+        ),
+      ).rejects.toThrow(NotFoundException);
+      expect(dataSource.transaction).not.toHaveBeenCalled();
+    });
+
+    it('propagates NotFoundException when treatment does not exist', async () => {
+      treatmentsService.findOne.mockRejectedValueOnce(new NotFoundException());
+
+      await expect(
+        invitesService.createForClient(
+          CLIENT_ID,
+          'modelowanie-ust',
+          tomorrow(),
+        ),
+      ).rejects.toThrow(NotFoundException);
+      expect(dataSource.transaction).not.toHaveBeenCalled();
+    });
+
+    it('revokes active invites for the same client and treatment', async () => {
+      await invitesService.createForClient(
+        CLIENT_ID,
+        'modelowanie-ust',
+        tomorrow(),
+      );
+
+      expect(txInvitesRepository.update).toHaveBeenCalledWith(
+        {
+          clientId: CLIENT_ID,
+          treatmentId: TREATMENT_ID,
+          usedAt: IsNull(),
+          revokedAt: IsNull(),
+        },
+        { revokedAt: expect.any(Date) },
+      );
+    });
+
+    it('stores only the token hash, never the raw token', async () => {
+      const { url } = await invitesService.createForClient(
+        CLIENT_ID,
+        'modelowanie-ust',
+        tomorrow(),
+      );
+
+      const token = url.split('/').pop();
+      const saved = txInvitesRepository.save.mock.calls[0][0];
+
+      if (!token) {
+        throw new Error(`No token in url: ${url}`);
+      }
+
+      expect(saved.tokenHash).toBe(hashToken(token));
+      expect(JSON.stringify(saved)).not.toContain(token);
+    });
+
+    it('sets expiry to 24 hours after the appointment', async () => {
+      const appointmentAt = tomorrow();
+      await invitesService.createForClient(
+        CLIENT_ID,
+        'modelowanie-ust',
+        appointmentAt,
+      );
+
+      const saved = txInvitesRepository.save.mock.calls[0][0];
+
+      expect(saved.expiresAt).toEqual(new Date(appointmentAt.getTime() + DAY));
+    });
   });
 
-  it('propagates NotFoundException when client does not exist', async () => {
-    clientsService.findOne.mockRejectedValueOnce(new NotFoundException());
+  describe('findActiveByToken', () => {
+    const TOKEN = 'test-token';
 
-    await expect(
-      invitesService.createForClient(CLIENT_ID, 'modelowanie-ust', tomorrow()),
-    ).rejects.toThrow(NotFoundException);
-    expect(dataSource.transaction).not.toHaveBeenCalled();
-  });
+    // Test Data Builder: an active invite by default, override only what a test cares about.
+    const makeInvite = (overrides: Partial<Invite> = {}): Partial<Invite> => ({
+      id: 1,
+      tokenHash: hashToken(TOKEN),
+      usedAt: null,
+      revokedAt: null,
+      expiresAt: tomorrow(),
+      ...overrides,
+    });
 
-  it('propagates NotFoundException when treatment does not exist', async () => {
-    treatmentsService.findOne.mockRejectedValueOnce(new NotFoundException());
+    it('looks up the invite by token hash and loads client and treatment', async () => {
+      invitesRepository.findOne.mockResolvedValueOnce(makeInvite());
 
-    await expect(
-      invitesService.createForClient(CLIENT_ID, 'modelowanie-ust', tomorrow()),
-    ).rejects.toThrow(NotFoundException);
-    expect(dataSource.transaction).not.toHaveBeenCalled();
-  });
+      await invitesService.findActiveByToken(TOKEN);
 
-  it('revokes active invites for the same client and treatment', async () => {
-    await invitesService.createForClient(
-      CLIENT_ID,
-      'modelowanie-ust',
-      tomorrow(),
-    );
+      expect(invitesRepository.findOne).toHaveBeenCalledWith({
+        where: { tokenHash: hashToken(TOKEN) },
+        relations: { client: true, treatment: true },
+      });
+    });
 
-    expect(txInvitesRepository.update).toHaveBeenCalledWith(
-      {
-        clientId: CLIENT_ID,
-        treatmentId: TREATMENT_ID,
-        usedAt: IsNull(),
-        revokedAt: IsNull(),
-      },
-      { revokedAt: expect.any(Date) },
-    );
-  });
+    it('returns the invite when the link is active', async () => {
+      const invite = makeInvite();
+      invitesRepository.findOne.mockResolvedValueOnce(invite);
 
-  it('stores only the token hash, never the raw token', async () => {
-    const { url } = await invitesService.createForClient(
-      CLIENT_ID,
-      'modelowanie-ust',
-      tomorrow(),
-    );
+      await expect(invitesService.findActiveByToken(TOKEN)).resolves.toBe(
+        invite,
+      );
+    });
 
-    const token = url.split('/').pop();
-    const saved = txInvitesRepository.save.mock.calls[0][0];
+    it('throws NotFoundException when no invite matches the token', async () => {
+      invitesRepository.findOne.mockResolvedValueOnce(null);
 
-    if (!token) {
-      throw new Error(`No token in url: ${url}`);
-    }
+      await expect(invitesService.findActiveByToken(TOKEN)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
 
-    expect(saved.tokenHash).toBe(hashToken(token));
-    expect(JSON.stringify(saved)).not.toContain(token);
-  });
+    it('throws GoneException with reason "used" when the invite was used', async () => {
+      const invite = makeInvite({ usedAt: yesterday() });
+      invitesRepository.findOne.mockResolvedValueOnce(invite);
 
-  it('sets expiry to 24 hours after the appointment', async () => {
-    const appointmentAt = tomorrow();
-    await invitesService.createForClient(
-      CLIENT_ID,
-      'modelowanie-ust',
-      appointmentAt,
-    );
+      await expect(
+        invitesService.findActiveByToken(TOKEN),
+      ).rejects.toMatchObject({ response: { reason: 'used' } });
+    });
 
-    const saved = txInvitesRepository.save.mock.calls[0][0];
+    it('throws GoneException with reason "revoked" when the invite was revoked', async () => {
+      const invite = makeInvite({ revokedAt: yesterday() });
+      invitesRepository.findOne.mockResolvedValueOnce(invite);
 
-    expect(saved.expiresAt).toEqual(new Date(appointmentAt.getTime() + DAY));
+      await expect(
+        invitesService.findActiveByToken(TOKEN),
+      ).rejects.toMatchObject({ response: { reason: 'revoked' } });
+    });
+
+    it('throws GoneException with reason "expired" when the invite has expired', async () => {
+      const invite = makeInvite({
+        expiresAt: yesterday(),
+      });
+      invitesRepository.findOne.mockResolvedValueOnce(invite);
+
+      await expect(
+        invitesService.findActiveByToken(TOKEN),
+      ).rejects.toMatchObject({
+        response: { reason: 'expired' },
+      });
+    });
   });
 });

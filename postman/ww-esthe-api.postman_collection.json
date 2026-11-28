@@ -1,0 +1,421 @@
+{
+  "info": {
+    "name": "ww-esthe-api",
+    "description": "Local API for the client card. Run in order: Create client -> Create invite -> Get form. Variables clientId, token and appointmentAt are filled in automatically by scripts.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000"
+    },
+    {
+      "key": "clientId",
+      "value": "1"
+    },
+    {
+      "key": "treatmentSlug",
+      "value": "modelowanie-ust"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "appointmentAt",
+      "value": ""
+    },
+    {
+      "key": "randomPhone",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Treatments",
+      "item": [
+        {
+          "name": "List treatments",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/treatments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "treatments"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get treatment by slug",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/treatments/{{treatmentSlug}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "treatments",
+                "{{treatmentSlug}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get treatment - 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/treatments/nie-ma-takiego",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "treatments",
+                "nie-ma-takiego"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clients",
+      "item": [
+        {
+          "name": "List clients",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/clients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clients"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get client by id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/clients/{{clientId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clients",
+                "{{clientId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create client",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/clients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clients"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Ewa\",\n  \"lastName\": \"Testowa\",\n  \"phone\": \"{{randomPhone}}\",\n  \"email\": \"Ewa.Testowa@Example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Random PL mobile number, so every run creates a new client instead of 409.",
+                  "const digits = Math.floor(Math.random() * 1e7).toString().padStart(7, '0');",
+                  "pm.collectionVariables.set('randomPhone', '50' + digits);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('clientId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create client - 409 duplicate phone",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/clients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clients"
+              ]
+            },
+            "description": "Run right after 'Create client' - same phone, expects 409.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Ewa\",\n  \"lastName\": \"Duplikat\",\n  \"phone\": \"{{randomPhone}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Create client - 400 validation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/clients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clients"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"\",\n  \"lastName\": \"Testowa\",\n  \"phone\": \"123\",\n  \"extra\": \"not allowed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invites (Wiktoria)",
+      "item": [
+        {
+          "name": "Create invite",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/clients/{{clientId}}/invites",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clients",
+                "{{clientId}}",
+                "invites"
+              ]
+            },
+            "description": "Saves the token from the returned url into {{token}}. Running it again revokes the previous link.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"treatmentSlug\": \"{{treatmentSlug}}\",\n  \"appointmentAt\": \"{{appointmentAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Appointment = tomorrow, so the request never fails with 'date in the past'.",
+                  "pm.collectionVariables.set('appointmentAt', new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const url = pm.response.json().url;",
+                  "  pm.collectionVariables.set('token', url.split('/').pop());",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create invite - 400 past date",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/clients/{{clientId}}/invites",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clients",
+                "{{clientId}}",
+                "invites"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"treatmentSlug\": \"{{treatmentSlug}}\",\n  \"appointmentAt\": \"2020-01-01T10:00:00.000Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Create invite - 404 unknown client",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/clients/999999/invites",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clients",
+                "999999",
+                "invites"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"treatmentSlug\": \"{{treatmentSlug}}\",\n  \"appointmentAt\": \"{{appointmentAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Appointment = tomorrow, so the request never fails with 'date in the past'.",
+                  "pm.collectionVariables.set('appointmentAt', new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString());"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Forms (public)",
+      "item": [
+        {
+          "name": "Get form by token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/forms/{{token}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "forms",
+                "{{token}}"
+              ]
+            },
+            "description": "200 for an active link. 410 with reason used/revoked/expired otherwise."
+          }
+        },
+        {
+          "name": "Get form - 404 unknown token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/forms/nie-ma-takiego-tokenu",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "forms",
+                "nie-ma-takiego-tokenu"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
