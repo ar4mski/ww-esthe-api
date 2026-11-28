@@ -1,18 +1,22 @@
 import {
   BadRequestException,
+  ForbiddenException,
   GoneException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, IsNull, Repository } from 'typeorm';
+import { DataSource, IsNull, LessThan, Repository } from 'typeorm';
 import { ClientsService } from '../clients/clients.service';
 import { TreatmentsService } from '../treatments/treatments.service';
 import { Invite } from './invite.entity';
 import { generateToken, hashToken } from './token';
 
 const LINK_VALID_AFTER_APPOINTMENT_MS = 24 * 60 * 60 * 1000;
+const MAX_VERIFY_ATTEMPTS = 5;
 
 @Injectable()
 export class InvitesService {
@@ -100,5 +104,35 @@ export class InvitesService {
     }
 
     return invite;
+  }
+
+  async verifyBirthDate(token: string, birthDate: string) {
+    const invite = await this.findActiveByToken(token);
+
+    if (!invite.client.birthDate) {
+      throw new BadRequestException('Verification not required');
+    }
+
+    const { affected } = await this.invitesRepository.increment(
+      { id: invite.id, verifyAttempts: LessThan(MAX_VERIFY_ATTEMPTS) },
+      'verifyAttempts',
+      1,
+    );
+
+    if (affected === 0) {
+      throw new HttpException(
+        'Too many verification attempts',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    if (invite.client.birthDate !== birthDate) {
+      throw new ForbiddenException('Provided birth date does not match');
+    }
+
+    await this.invitesRepository.update(
+      { id: invite.id },
+      { verifyAttempts: 0 },
+    );
   }
 }

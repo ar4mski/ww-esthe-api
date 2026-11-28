@@ -1,8 +1,13 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  HttpStatus,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { DataSource, IsNull } from 'typeorm';
+import { DataSource, IsNull, LessThan } from 'typeorm';
 import { ClientsService } from '../clients/clients.service';
 import { TreatmentsService } from '../treatments/treatments.service';
 import { Invite } from './invite.entity';
@@ -13,6 +18,8 @@ describe('InvitesService', () => {
   let invitesService: InvitesService;
   const invitesRepository = {
     findOne: jest.fn(),
+    increment: jest.fn(),
+    update: jest.fn(),
   };
   const clientsService = {
     findOne: jest.fn(),
@@ -224,6 +231,79 @@ describe('InvitesService', () => {
       ).rejects.toMatchObject({
         response: { reason: 'expired' },
       });
+    });
+  });
+
+  describe('verifyBirthDate', () => {
+    const TOKEN = 'test-token';
+    const INVITE_ID = 7;
+    const BIRTH_DATE = '1990-05-17';
+
+    const mockInvite = (clientBirthDate: string | null) =>
+      invitesRepository.findOne.mockResolvedValueOnce({
+        id: INVITE_ID,
+        usedAt: null,
+        revokedAt: null,
+        expiresAt: tomorrow(),
+        client: { birthDate: clientBirthDate },
+      });
+
+    beforeEach(() => {
+      // Happy path: an attempt is still available.
+      invitesRepository.increment.mockResolvedValue({ affected: 1 });
+    });
+
+    it('reserves an attempt atomically before comparing the date', async () => {
+      mockInvite(BIRTH_DATE);
+
+      await invitesService.verifyBirthDate(TOKEN, BIRTH_DATE);
+
+      expect(invitesRepository.increment).toHaveBeenCalledWith(
+        { id: INVITE_ID, verifyAttempts: LessThan(5) },
+        'verifyAttempts',
+        1,
+      );
+    });
+
+    it('resets attempts when the birth date matches', async () => {
+      mockInvite(BIRTH_DATE);
+
+      await invitesService.verifyBirthDate(TOKEN, BIRTH_DATE);
+
+      expect(invitesRepository.update).toHaveBeenCalledWith(
+        { id: INVITE_ID },
+        { verifyAttempts: 0 },
+      );
+    });
+
+    it('throws ForbiddenException and keeps the attempt when the date does not match', async () => {
+      mockInvite(BIRTH_DATE);
+
+      await expect(
+        invitesService.verifyBirthDate(TOKEN, '1900-01-01'),
+      ).rejects.toThrow(ForbiddenException);
+      expect(invitesRepository.increment).toHaveBeenCalled();
+      expect(invitesRepository.update).not.toHaveBeenCalled();
+    });
+
+    it('throws 429 when no attempts are left, without comparing the date', async () => {
+      mockInvite(BIRTH_DATE);
+      invitesRepository.increment.mockResolvedValueOnce({ affected: 0 });
+
+      // Correct date on purpose: once the limit is reached, even the right answer is refused.
+      await expect(
+        invitesService.verifyBirthDate(TOKEN, BIRTH_DATE),
+      ).rejects.toMatchObject({ status: HttpStatus.TOO_MANY_REQUESTS });
+      expect(invitesRepository.update).not.toHaveBeenCalled();
+    });
+
+    it('throws BadRequestException for a new client without a birth date', async () => {
+      mockInvite(null);
+
+      await expect(
+        invitesService.verifyBirthDate(TOKEN, BIRTH_DATE),
+      ).rejects.toThrow(BadRequestException);
+      expect(invitesRepository.increment).not.toHaveBeenCalled();
     });
   });
 });

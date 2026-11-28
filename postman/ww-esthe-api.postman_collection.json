@@ -28,6 +28,10 @@
     {
       "key": "randomPhone",
       "value": ""
+    },
+    {
+      "key": "birthDate",
+      "value": "1990-05-17"
     }
   ],
   "item": [
@@ -396,6 +400,72 @@
               ]
             },
             "description": "200 for an active link. 410 with reason used/revoked/expired otherwise."
+          }
+        },
+        {
+          "name": "Verify birth date",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"birthDate\": \"{{birthDate}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/forms/{{token}}/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "forms",
+                "{{token}}",
+                "verify"
+              ]
+            },
+            "description": "204 when the date matches (resets attempts). 403 wrong date, 429 after 5 attempts, 400 for a new client (no birth date on file). Set {{birthDate}} in collection variables."
+          }
+        },
+        {
+          "name": "Verify birth date - wrong date",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"birthDate\": \"1900-01-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/forms/{{token}}/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "forms",
+                "{{token}}",
+                "verify"
+              ]
+            },
+            "description": "403; run 5+ times to get 429."
           }
         },
         {
