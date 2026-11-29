@@ -1,6 +1,13 @@
 import { Type } from 'class-transformer';
-import { IsDate, IsNotEmpty, IsString } from 'class-validator';
+import {
+  IsDate,
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+} from 'class-validator';
 import { Invite } from '../invite.entity';
+import { VisitType } from '../types';
 
 export class CreateInviteDto {
   @IsString()
@@ -10,9 +17,14 @@ export class CreateInviteDto {
   @Type(() => Date)
   @IsDate()
   appointmentAt: Date;
+
+  // Required for treatments with visit types (permanent makeup), forbidden otherwise.
+  @IsOptional()
+  @IsEnum(VisitType)
+  visitType?: VisitType;
 }
 
 export type CreateInviteResponse = Pick<
   Invite,
-  'id' | 'appointmentAt' | 'expiresAt'
+  'id' | 'appointmentAt' | 'expiresAt' | 'visitType'
 > & { url: string };

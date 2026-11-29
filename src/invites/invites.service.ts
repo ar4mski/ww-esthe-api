@@ -14,6 +14,7 @@ import { ClientsService } from '../clients/clients.service';
 import { TreatmentsService } from '../treatments/treatments.service';
 import { Invite } from './invite.entity';
 import { generateToken, hashToken } from './token';
+import { VisitType } from './types';
 
 const LINK_VALID_AFTER_APPOINTMENT_MS = 24 * 60 * 60 * 1000;
 const MAX_VERIFY_ATTEMPTS = 5;
@@ -37,6 +38,7 @@ export class InvitesService {
     clientId: number,
     treatmentSlug: string,
     appointmentAt: Date,
+    visitType: VisitType | null = null,
   ): Promise<{ url: string; invite: Invite }> {
     if (appointmentAt.getTime() < Date.now()) {
       throw new BadRequestException('Appointment date must be in the future');
@@ -46,6 +48,16 @@ export class InvitesService {
       this.clientsService.findOne(clientId),
       this.treatmentsService.findOne(treatmentSlug),
     ]);
+
+    if (treatment.hasVisitType && !visitType) {
+      throw new BadRequestException(
+        'Visit type is required for this treatment',
+      );
+    }
+
+    if (!treatment.hasVisitType && visitType) {
+      throw new BadRequestException('This treatment has no visit types');
+    }
 
     const token = generateToken();
 
@@ -67,6 +79,7 @@ export class InvitesService {
         treatmentId: treatment.id,
         tokenHash: hashToken(token),
         appointmentAt,
+        visitType,
         expiresAt: new Date(
           appointmentAt.getTime() + LINK_VALID_AFTER_APPOINTMENT_MS,
         ),

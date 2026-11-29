@@ -304,6 +304,153 @@
           ]
         },
         {
+          "name": "Create invite - PMU refresh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/clients/{{clientId}}/invites",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clients",
+                "{{clientId}}",
+                "invites"
+              ]
+            },
+            "description": "Permanent makeup requires visitType: initial | refresh. Saves {{token}}.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"treatmentSlug\": \"makijaz-permanentny-brwi\",\n  \"appointmentAt\": \"{{appointmentAt}}\",\n  \"visitType\": \"refresh\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Appointment = tomorrow, so the request never fails with 'date in the past'.",
+                  "pm.collectionVariables.set('appointmentAt', new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const url = pm.response.json().url;",
+                  "  pm.collectionVariables.set('token', url.split('/').pop());",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create invite - 400 PMU without visit type",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/clients/{{clientId}}/invites",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clients",
+                "{{clientId}}",
+                "invites"
+              ]
+            },
+            "description": "Expects 400: visit type is required for permanent makeup.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"treatmentSlug\": \"makijaz-permanentny-brwi\",\n  \"appointmentAt\": \"{{appointmentAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Appointment = tomorrow, so the request never fails with 'date in the past'.",
+                  "pm.collectionVariables.set('appointmentAt', new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString());"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create invite - 400 visit type not allowed",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/clients/{{clientId}}/invites",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clients",
+                "{{clientId}}",
+                "invites"
+              ]
+            },
+            "description": "Expects 400: only permanent makeup has visit types.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"treatmentSlug\": \"modelowanie-ust\",\n  \"appointmentAt\": \"{{appointmentAt}}\",\n  \"visitType\": \"initial\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Appointment = tomorrow, so the request never fails with 'date in the past'.",
+                  "pm.collectionVariables.set('appointmentAt', new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString());"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Create invite - 400 past date",
           "request": {
             "method": "POST",

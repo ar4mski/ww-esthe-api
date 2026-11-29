@@ -1,4 +1,11 @@
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  Entity,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
+import { Questionnaire } from '../questionnaires/questionnaire.entity';
 
 @Entity('treatments')
 export class Treatment {
@@ -22,4 +29,14 @@ export class Treatment {
 
   @Column({ name: 'duration_max_minutes' })
   durationMaxMinutes: number;
+
+  @Column({ name: 'has_visit_type', default: false })
+  hasVisitType: boolean;
+
+  @ManyToOne(() => Questionnaire, { nullable: false })
+  @JoinColumn({ name: 'questionnaire_id' })
+  questionnaire: Questionnaire;
+
+  @Column({ name: 'questionnaire_id' })
+  questionnaireId: number;
 }

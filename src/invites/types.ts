@@ -6,3 +6,8 @@ export type InviteFormResponse = {
   // The birth date itself is never returned.
   requiresVerification: boolean;
 };
+
+export enum VisitType {
+  Initial = 'initial',
+  Refresh = 'refresh',
+}

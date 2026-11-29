@@ -11,11 +11,12 @@ export class ClientInvitesController {
     @Param('clientId', ParseIntPipe) clientId: number,
     @Body() dto: CreateInviteDto,
   ): Promise<CreateInviteResponse> {
-    const { treatmentSlug, appointmentAt } = dto;
+    const { treatmentSlug, appointmentAt, visitType } = dto;
     const { url, invite } = await this.invitesService.createForClient(
       clientId,
       treatmentSlug,
       appointmentAt,
+      visitType ?? null,
     );
 
     return {
@@ -23,6 +24,7 @@ export class ClientInvitesController {
       id: invite.id,
       appointmentAt: invite.appointmentAt,
       expiresAt: invite.expiresAt,
+      visitType: invite.visitType,
     };
   }
 }

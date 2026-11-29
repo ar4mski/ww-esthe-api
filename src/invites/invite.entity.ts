@@ -8,6 +8,7 @@ import {
 } from 'typeorm';
 import { Client } from '../clients/client.entity';
 import { Treatment } from '../treatments/treatments.entity';
+import { VisitType } from './types';
 
 @Entity('invites')
 export class Invite {
@@ -39,6 +40,9 @@ export class Invite {
 
   @Column({ name: 'revoked_at', type: 'timestamptz', nullable: true })
   revokedAt: Date | null;
+
+  @Column({ name: 'visit_type', type: 'enum', enum: VisitType, nullable: true })
+  visitType: VisitType | null;
 
   @Column({ name: 'appointment_at', type: 'timestamptz' })
   appointmentAt: Date;

@@ -13,6 +13,7 @@ import { TreatmentsService } from '../treatments/treatments.service';
 import { Invite } from './invite.entity';
 import { InvitesService } from './invites.service';
 import { hashToken } from './token';
+import { VisitType } from './types';
 
 describe('InvitesService', () => {
   let invitesService: InvitesService;
@@ -74,6 +75,64 @@ describe('InvitesService', () => {
   });
 
   describe('createForClient', () => {
+    describe('visit type', () => {
+      it('requires a visit type for treatments that have visit types', async () => {
+        treatmentsService.findOne.mockResolvedValueOnce({
+          id: TREATMENT_ID,
+          hasVisitType: true,
+        });
+
+        await expect(
+          invitesService.createForClient(
+            CLIENT_ID,
+            'makijaz-permanentny-brwi',
+            tomorrow(),
+          ),
+        ).rejects.toThrow(BadRequestException);
+        expect(dataSource.transaction).not.toHaveBeenCalled();
+      });
+
+      it('rejects a visit type for treatments without visit types', async () => {
+        await expect(
+          invitesService.createForClient(
+            CLIENT_ID,
+            'modelowanie-ust',
+            tomorrow(),
+            VisitType.Refresh,
+          ),
+        ).rejects.toThrow(BadRequestException);
+        expect(dataSource.transaction).not.toHaveBeenCalled();
+      });
+
+      it('stores the visit type with the invite', async () => {
+        treatmentsService.findOne.mockResolvedValueOnce({
+          id: TREATMENT_ID,
+          hasVisitType: true,
+        });
+
+        await invitesService.createForClient(
+          CLIENT_ID,
+          'makijaz-permanentny-brwi',
+          tomorrow(),
+          VisitType.Refresh,
+        );
+
+        const saved = txInvitesRepository.save.mock.calls[0][0];
+        expect(saved.visitType).toBe(VisitType.Refresh);
+      });
+
+      it('stores no visit type for treatments without visit types', async () => {
+        await invitesService.createForClient(
+          CLIENT_ID,
+          'modelowanie-ust',
+          tomorrow(),
+        );
+
+        const saved = txInvitesRepository.save.mock.calls[0][0];
+        expect(saved.visitType).toBeNull();
+      });
+    });
+
     it('throws BadRequestException when appointment date is in the past', async () => {
       await expect(
         invitesService.createForClient(

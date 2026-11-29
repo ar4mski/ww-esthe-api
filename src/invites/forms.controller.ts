@@ -7,7 +7,7 @@ import {
   Param,
   Post,
 } from '@nestjs/common';
-import { InviteFormResponse } from './dto/invite-form.response';
+import { InviteFormResponse } from './types';
 import { VerifyBirthDateDto } from './dto/verify-birth-date.dto';
 import { InvitesService } from './invites.service';
 
