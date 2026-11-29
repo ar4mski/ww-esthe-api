@@ -4,6 +4,7 @@ import { ConsentType } from './consent-type.entity';
 import { ConsentVersion } from './consent-version.entity';
 import { QuestionnaireVersion } from './questionnaire-version.entity';
 import { Questionnaire } from './questionnaire.entity';
+import { QuestionnairesService } from './questionnaires.service';
 
 @Module({
   imports: [
@@ -14,5 +15,7 @@ import { Questionnaire } from './questionnaire.entity';
       ConsentVersion,
     ]),
   ],
+  providers: [QuestionnairesService],
+  exports: [QuestionnairesService],
 })
 export class QuestionnairesModule {}
