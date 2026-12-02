@@ -32,6 +32,14 @@
     {
       "key": "birthDate",
       "value": "1990-05-17"
+    },
+    {
+      "key": "form",
+      "value": ""
+    },
+    {
+      "key": "submitBody",
+      "value": ""
     }
   ],
   "item": [
@@ -546,8 +554,22 @@
                 "{{token}}"
               ]
             },
-            "description": "200 for an active link. 410 with reason used/revoked/expired otherwise."
-          }
+            "description": "200 for an active link (saves the response into {{form}} for 'Submit form'). 410 with reason used/revoked/expired otherwise."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Saves the form so the 'Submit form' requests can build a valid body from it.",
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set('form', JSON.stringify(pm.response.json()));",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Verify birth date",
@@ -613,6 +635,420 @@
               ]
             },
             "description": "403; run 5+ times to get 429."
+          }
+        },
+        {
+          "name": "Submit form (new client)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Builds a valid body from the last 'Get form by token' response ({{form}}).",
+                  "// Run 'Create invite' (new client) and 'Get form by token' first.",
+                  "const form = JSON.parse(pm.collectionVariables.get('form') || 'null');",
+                  "if (!form) throw new Error('Run \"Get form by token\" first');",
+                  "",
+                  "// One valid answer per question type; every yes/no is answered \"no\".",
+                  "const answerFor = (q) => {",
+                  "  switch (q.type) {",
+                  "    case 'yes_no': return { value: false };",
+                  "    case 'statement': return { value: true };",
+                  "    case 'single_choice': return { value: q.options[0] };",
+                  "    case 'multi_choice': return { value: [] };",
+                  "    case 'date': return { value: '2000-01-01' };",
+                  "    default: return { value: 'test' };",
+                  "  }",
+                  "};",
+                  "const answers = {};",
+                  "form.questionnaire.sections.flatMap((s) => s.questions).forEach((q) => { answers[q.id] = answerFor(q); });",
+                  "",
+                  "const body = {",
+                  "  birthDate: '1995-03-12',",
+                  "  questionnaire: { id: form.questionnaire.id, answers },",
+                  "  consents: form.consents.map((c) => ({ id: c.id, accepted: true })),",
+                  "  signature: '<svg xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M0 0 L10 10\"/></svg>',",
+                  "};",
+                  "pm.collectionVariables.set('submitBody', JSON.stringify(body, null, 2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{submitBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/forms/{{token}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "forms",
+                "{{token}}"
+              ]
+            },
+            "description": "201 with the card id. The body is built from {{form}}: all yes/no = no, statements confirmed, all consents accepted, birth date 1995-03-12. Running it twice gives 410 (link used)."
+          }
+        },
+        {
+          "name": "Submit form - 400 required consent refused",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Builds a valid body from the last 'Get form by token' response ({{form}}).",
+                  "// Run 'Create invite' (new client) and 'Get form by token' first.",
+                  "const form = JSON.parse(pm.collectionVariables.get('form') || 'null');",
+                  "if (!form) throw new Error('Run \"Get form by token\" first');",
+                  "",
+                  "// One valid answer per question type; every yes/no is answered \"no\".",
+                  "const answerFor = (q) => {",
+                  "  switch (q.type) {",
+                  "    case 'yes_no': return { value: false };",
+                  "    case 'statement': return { value: true };",
+                  "    case 'single_choice': return { value: q.options[0] };",
+                  "    case 'multi_choice': return { value: [] };",
+                  "    case 'date': return { value: '2000-01-01' };",
+                  "    default: return { value: 'test' };",
+                  "  }",
+                  "};",
+                  "const answers = {};",
+                  "form.questionnaire.sections.flatMap((s) => s.questions).forEach((q) => { answers[q.id] = answerFor(q); });",
+                  "",
+                  "const body = {",
+                  "  birthDate: '1995-03-12',",
+                  "  questionnaire: { id: form.questionnaire.id, answers },",
+                  "  consents: form.consents.map((c) => ({ id: c.id, accepted: true })),",
+                  "  signature: '<svg xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M0 0 L10 10\"/></svg>',",
+                  "};",
+                  "body.consents = form.consents.map((c) => ({ id: c.id, accepted: !c.required }));",
+                  "pm.collectionVariables.set('submitBody', JSON.stringify(body, null, 2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{submitBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/forms/{{token}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "forms",
+                "{{token}}"
+              ]
+            },
+            "description": "Every required consent refused."
+          }
+        },
+        {
+          "name": "Submit form - 400 missing consent",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Builds a valid body from the last 'Get form by token' response ({{form}}).",
+                  "// Run 'Create invite' (new client) and 'Get form by token' first.",
+                  "const form = JSON.parse(pm.collectionVariables.get('form') || 'null');",
+                  "if (!form) throw new Error('Run \"Get form by token\" first');",
+                  "",
+                  "// One valid answer per question type; every yes/no is answered \"no\".",
+                  "const answerFor = (q) => {",
+                  "  switch (q.type) {",
+                  "    case 'yes_no': return { value: false };",
+                  "    case 'statement': return { value: true };",
+                  "    case 'single_choice': return { value: q.options[0] };",
+                  "    case 'multi_choice': return { value: [] };",
+                  "    case 'date': return { value: '2000-01-01' };",
+                  "    default: return { value: 'test' };",
+                  "  }",
+                  "};",
+                  "const answers = {};",
+                  "form.questionnaire.sections.flatMap((s) => s.questions).forEach((q) => { answers[q.id] = answerFor(q); });",
+                  "",
+                  "const body = {",
+                  "  birthDate: '1995-03-12',",
+                  "  questionnaire: { id: form.questionnaire.id, answers },",
+                  "  consents: form.consents.map((c) => ({ id: c.id, accepted: true })),",
+                  "  signature: '<svg xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M0 0 L10 10\"/></svg>',",
+                  "};",
+                  "body.consents = body.consents.slice(1);",
+                  "pm.collectionVariables.set('submitBody', JSON.stringify(body, null, 2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{submitBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/forms/{{token}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "forms",
+                "{{token}}"
+              ]
+            },
+            "description": "One consent left out of the body."
+          }
+        },
+        {
+          "name": "Submit form - 409 outdated questionnaire",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Builds a valid body from the last 'Get form by token' response ({{form}}).",
+                  "// Run 'Create invite' (new client) and 'Get form by token' first.",
+                  "const form = JSON.parse(pm.collectionVariables.get('form') || 'null');",
+                  "if (!form) throw new Error('Run \"Get form by token\" first');",
+                  "",
+                  "// One valid answer per question type; every yes/no is answered \"no\".",
+                  "const answerFor = (q) => {",
+                  "  switch (q.type) {",
+                  "    case 'yes_no': return { value: false };",
+                  "    case 'statement': return { value: true };",
+                  "    case 'single_choice': return { value: q.options[0] };",
+                  "    case 'multi_choice': return { value: [] };",
+                  "    case 'date': return { value: '2000-01-01' };",
+                  "    default: return { value: 'test' };",
+                  "  }",
+                  "};",
+                  "const answers = {};",
+                  "form.questionnaire.sections.flatMap((s) => s.questions).forEach((q) => { answers[q.id] = answerFor(q); });",
+                  "",
+                  "const body = {",
+                  "  birthDate: '1995-03-12',",
+                  "  questionnaire: { id: form.questionnaire.id, answers },",
+                  "  consents: form.consents.map((c) => ({ id: c.id, accepted: true })),",
+                  "  signature: '<svg xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M0 0 L10 10\"/></svg>',",
+                  "};",
+                  "body.questionnaire.id = form.questionnaire.id + 1000;",
+                  "pm.collectionVariables.set('submitBody', JSON.stringify(body, null, 2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{submitBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/forms/{{token}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "forms",
+                "{{token}}"
+              ]
+            },
+            "description": "Answers sent to a questionnaire version that is not the current one."
+          }
+        },
+        {
+          "name": "Submit form - 400 missing birth date",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Builds a valid body from the last 'Get form by token' response ({{form}}).",
+                  "// Run 'Create invite' (new client) and 'Get form by token' first.",
+                  "const form = JSON.parse(pm.collectionVariables.get('form') || 'null');",
+                  "if (!form) throw new Error('Run \"Get form by token\" first');",
+                  "",
+                  "// One valid answer per question type; every yes/no is answered \"no\".",
+                  "const answerFor = (q) => {",
+                  "  switch (q.type) {",
+                  "    case 'yes_no': return { value: false };",
+                  "    case 'statement': return { value: true };",
+                  "    case 'single_choice': return { value: q.options[0] };",
+                  "    case 'multi_choice': return { value: [] };",
+                  "    case 'date': return { value: '2000-01-01' };",
+                  "    default: return { value: 'test' };",
+                  "  }",
+                  "};",
+                  "const answers = {};",
+                  "form.questionnaire.sections.flatMap((s) => s.questions).forEach((q) => { answers[q.id] = answerFor(q); });",
+                  "",
+                  "const body = {",
+                  "  birthDate: '1995-03-12',",
+                  "  questionnaire: { id: form.questionnaire.id, answers },",
+                  "  consents: form.consents.map((c) => ({ id: c.id, accepted: true })),",
+                  "  signature: '<svg xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M0 0 L10 10\"/></svg>',",
+                  "};",
+                  "delete body.birthDate;",
+                  "pm.collectionVariables.set('submitBody', JSON.stringify(body, null, 2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{submitBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/forms/{{token}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "forms",
+                "{{token}}"
+              ]
+            },
+            "description": "A new client must give her birth date."
+          }
+        },
+        {
+          "name": "Submit form - 400 under 18",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Builds a valid body from the last 'Get form by token' response ({{form}}).",
+                  "// Run 'Create invite' (new client) and 'Get form by token' first.",
+                  "const form = JSON.parse(pm.collectionVariables.get('form') || 'null');",
+                  "if (!form) throw new Error('Run \"Get form by token\" first');",
+                  "",
+                  "// One valid answer per question type; every yes/no is answered \"no\".",
+                  "const answerFor = (q) => {",
+                  "  switch (q.type) {",
+                  "    case 'yes_no': return { value: false };",
+                  "    case 'statement': return { value: true };",
+                  "    case 'single_choice': return { value: q.options[0] };",
+                  "    case 'multi_choice': return { value: [] };",
+                  "    case 'date': return { value: '2000-01-01' };",
+                  "    default: return { value: 'test' };",
+                  "  }",
+                  "};",
+                  "const answers = {};",
+                  "form.questionnaire.sections.flatMap((s) => s.questions).forEach((q) => { answers[q.id] = answerFor(q); });",
+                  "",
+                  "const body = {",
+                  "  birthDate: '1995-03-12',",
+                  "  questionnaire: { id: form.questionnaire.id, answers },",
+                  "  consents: form.consents.map((c) => ({ id: c.id, accepted: true })),",
+                  "  signature: '<svg xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M0 0 L10 10\"/></svg>',",
+                  "};",
+                  "const d = new Date(); d.setFullYear(d.getFullYear() - 10);",
+                  "body.birthDate = d.toISOString().slice(0, 10);",
+                  "pm.collectionVariables.set('submitBody', JSON.stringify(body, null, 2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{submitBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/forms/{{token}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "forms",
+                "{{token}}"
+              ]
+            },
+            "description": "Birth date 10 years ago."
           }
         },
         {
