@@ -7,24 +7,46 @@ import {
   Param,
   Post,
 } from '@nestjs/common';
-import { InviteFormResponse } from './types';
+import { QuestionnairesService } from '../questionnaires/questionnaires.service';
 import { VerifyBirthDateDto } from './dto/verify-birth-date.dto';
 import { InvitesService } from './invites.service';
+import { InviteFormResponse } from './types';
 
 // Public endpoints used by the client's form page (no login).
 @Controller('forms')
 export class FormsController {
-  constructor(private readonly invitesService: InvitesService) {}
+  constructor(
+    private readonly invitesService: InvitesService,
+    private readonly questionnairesService: QuestionnairesService,
+  ) {}
 
   @Get(':token')
   async findOne(@Param('token') token: string): Promise<InviteFormResponse> {
     const invite = await this.invitesService.findActiveByToken(token);
 
+    const { client, treatment, appointmentAt } = invite;
+
+    const [questionnaire, consents] = await Promise.all([
+      this.questionnairesService.findLatestVersion(treatment.questionnaireId),
+      this.questionnairesService.findLatestConsents(treatment.questionnaireId),
+    ]);
+
     return {
-      clientFirstName: invite.client.firstName,
-      treatment: { slug: invite.treatment.slug, name: invite.treatment.name },
-      appointmentAt: invite.appointmentAt,
-      requiresVerification: invite.client.birthDate !== null,
+      clientFirstName: client.firstName,
+      treatment: { slug: treatment.slug, name: treatment.name },
+      appointmentAt: appointmentAt,
+      requiresVerification: client.birthDate !== null,
+      questionnaire: {
+        id: questionnaire.id,
+        sections: questionnaire.clientForm.sections,
+      },
+      consents: consents.map((consent) => ({
+        id: consent.id,
+        code: consent.consentType.code,
+        name: consent.consentType.name,
+        content: consent.content,
+        required: consent.consentType.required,
+      })),
     };
   }
 
