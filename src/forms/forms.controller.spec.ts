@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { CardsService } from '../cards/cards.service';
 import { QuestionnairesService } from '../questionnaires/questionnaires.service';
 import { FormsController } from './forms.controller';
 import { InvitesService } from '../invites/invites.service';
@@ -44,6 +45,7 @@ describe('FormsController', () => {
       providers: [
         { provide: InvitesService, useValue: invitesService },
         { provide: QuestionnairesService, useValue: questionnairesService },
+        { provide: CardsService, useValue: { submitForm: jest.fn() } },
       ],
     }).compile();
 

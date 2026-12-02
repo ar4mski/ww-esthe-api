@@ -7,10 +7,12 @@ import {
   Param,
   Post,
 } from '@nestjs/common';
-import { QuestionnairesService } from '../questionnaires/questionnaires.service';
-import { VerifyBirthDateDto } from './dto/verify-birth-date.dto';
+import { CardsService } from '../cards/cards.service';
 import { InvitesService } from '../invites/invites.service';
-import { InviteFormResponse } from './types';
+import { QuestionnairesService } from '../questionnaires/questionnaires.service';
+import { SubmitFormDto } from './dto/submit-form.dto';
+import { VerifyBirthDateDto } from './dto/verify-birth-date.dto';
+import { InviteFormResponse, SubmitFormResponse } from './types';
 
 // Public endpoints used by the client's form page (no login).
 @Controller('forms')
@@ -18,6 +20,7 @@ export class FormsController {
   constructor(
     private readonly invitesService: InvitesService,
     private readonly questionnairesService: QuestionnairesService,
+    private readonly cardsService: CardsService,
   ) {}
 
   @Get(':token')
@@ -58,5 +61,17 @@ export class FormsController {
     @Body() dto: VerifyBirthDateDto,
   ): Promise<void> {
     await this.invitesService.verifyBirthDate(token, dto.birthDate);
+  }
+
+  @Post(':token')
+  async submit(
+    @Param('token') token: string,
+    @Body() dto: SubmitFormDto,
+  ): Promise<SubmitFormResponse> {
+    const card = await this.cardsService.submitForm(token, dto);
+
+    return {
+      cardId: card.id,
+    };
   }
 }

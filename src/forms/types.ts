@@ -21,3 +21,7 @@ export type InviteFormResponse = {
   };
   consents: FormConsent[];
 };
+
+export type SubmitFormResponse = {
+  cardId: number;
+};

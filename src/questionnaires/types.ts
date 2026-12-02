@@ -2,6 +2,8 @@
 export type QuestionType =
   'yes_no' | 'single_choice' | 'multi_choice' | 'text' | 'date' | 'statement';
 
+export type FollowUpType = 'single_choice' | 'text';
+
 export type Question = {
   id: string;
   type: QuestionType;
@@ -9,7 +11,7 @@ export type Question = {
   required?: boolean;
   options?: string[];
   // Shown when a yes_no answer is "yes".
-  followUp?: Omit<Question, 'id' | 'followUp'>;
+  followUp?: Omit<Question, 'id' | 'followUp'> & { type: FollowUpType };
 };
 
 type QuestionnaireSection = {
