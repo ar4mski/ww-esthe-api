@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { QuestionnairesService } from '../questionnaires/questionnaires.service';
 import { VerifyBirthDateDto } from './dto/verify-birth-date.dto';
-import { InvitesService } from './invites.service';
+import { InvitesService } from '../invites/invites.service';
 import { InviteFormResponse } from './types';
 
 // Public endpoints used by the client's form page (no login).

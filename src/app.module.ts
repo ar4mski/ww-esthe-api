@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { CardsModule } from './cards/cards.module';
 import { ClientsModule } from './clients/clients.module';
 import { TreatmentsModule } from './treatments/treatments.module';
+import { FormsModule } from './forms/forms.module';
 import { InvitesModule } from './invites/invites.module';
 import { QuestionnairesModule } from './questionnaires/questionnaires.module';
 
@@ -28,6 +29,7 @@ import { QuestionnairesModule } from './questionnaires/questionnaires.module';
     InvitesModule,
     QuestionnairesModule,
     CardsModule,
+    FormsModule,
   ],
 })
 export class AppModule {}

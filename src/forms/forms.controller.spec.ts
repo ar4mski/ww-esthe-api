@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { QuestionnairesService } from '../questionnaires/questionnaires.service';
 import { FormsController } from './forms.controller';
-import { InvitesService } from './invites.service';
+import { InvitesService } from '../invites/invites.service';
 
 describe('FormsController', () => {
   let controller: FormsController;
