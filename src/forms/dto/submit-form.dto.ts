@@ -4,6 +4,7 @@ import {
   IsArray,
   IsBoolean,
   IsInt,
+  IsISO8601,
   IsNotEmpty,
   IsObject,
   IsOptional,
@@ -28,6 +29,7 @@ export class SubmitFormDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/, {
     message: 'birthDate must be in YYYY-MM-DD format',
   })
+  @IsISO8601({ strict: true })
   @IsOptional()
   birthDate: string;
 

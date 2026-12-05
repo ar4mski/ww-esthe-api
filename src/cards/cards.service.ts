@@ -11,6 +11,7 @@ import { SubmitFormDto } from '../forms/dto/submit-form.dto';
 import { Invite } from '../invites/invite.entity';
 import { InvitesService } from '../invites/invites.service';
 import { QuestionnairesService } from '../questionnaires/questionnaires.service';
+import { isAdult } from './age';
 import { SignedConsent } from './signed-consent.entity';
 import { TreatmentCard } from './treatment-card.entity';
 
@@ -45,7 +46,9 @@ export class CardsService {
       throw new ForbiddenException('Birth date verification is required');
     }
 
-    // TODO: 18+ check (isAdult)
+    if (!isAdult(birthDate, invite.appointmentAt)) {
+      throw new BadRequestException('Client must be an adult');
+    }
 
     const latestQuestionnaire =
       await this.questionnairesService.findLatestVersion(
