@@ -7,6 +7,7 @@ import { TreatmentsModule } from './treatments/treatments.module';
 import { FormsModule } from './forms/forms.module';
 import { InvitesModule } from './invites/invites.module';
 import { QuestionnairesModule } from './questionnaires/questionnaires.module';
+import { AuthModule } from './auth/auth.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { QuestionnairesModule } from './questionnaires/questionnaires.module';
     QuestionnairesModule,
     CardsModule,
     FormsModule,
+    AuthModule,
   ],
 })
 export class AppModule {}
